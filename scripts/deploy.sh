@@ -24,11 +24,13 @@
 #                    see https://embarko.ai/docs/claim for how to get one,
 #                    including by email with no dashboard visit at all).
 #   EMBARKO_APP_TYPE
-#                  — what the app is for, as a short label (max 60 chars):
-#                    "personal website", "portfolio", "task management",
-#                    "feedback system"... Sent as the `X-App-Type` header.
-#                    Optional — set it from what you know about the app, or
-#                    ask the user once; leave it unset if they skip it.
+#                  — the app's category (`X-App-Type`). Optional, one of:
+#                    AI Tool, Personal, Business, Productivity, Education,
+#                    Game, Developer Tool, Other.
+#   EMBARKO_APP_SUMMARY
+#                  — what the app does and who it is for (`X-App-Summary`):
+#                    one or two plain sentences, max 300 chars. Optional, but
+#                    send it whenever you can.
 #   EMBARKO_AGENT_NAME
 #                  — which agent is deploying, e.g. "claude-code", "claude",
 #                    "chatgpt", "cursor". Sent as the `X-Agent-Name` header
@@ -444,6 +446,10 @@ fi
 CURL_APP_TYPE_ARGS=()
 if [[ -n "${EMBARKO_APP_TYPE:-}" ]]; then
   CURL_APP_TYPE_ARGS=(-H "X-App-Type: ${EMBARKO_APP_TYPE}")
+fi
+# What the app does. Line breaks become spaces: a header is one line.
+if [[ -n "${EMBARKO_APP_SUMMARY:-}" ]]; then
+  CURL_APP_TYPE_ARGS+=(-H "X-App-Summary: ${EMBARKO_APP_SUMMARY//[$'\r\n']/ }")
 fi
 
 # Which agent is deploying — same array treatment. Claude Code marks its
