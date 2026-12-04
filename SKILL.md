@@ -24,6 +24,7 @@ it:
 | Running something on a timer | https://embarko.ai/docs/schedules.md |
 | Crash alerts: who is told when the app goes down, adding Slack, a webhook or a phone (M91), muting | https://embarko.ai/docs/alerts.md |
 | The embarko.json file | https://embarko.ai/docs/embarko-json.md |
+| Picking up an app that already exists (from another chat, or someone else's): where it stands, what was done last, what needs the person | https://embarko.ai/docs/context.md |
 | Changing an app you did not deploy in this conversation, or the person names only an address ("edit workflow.in"): find the app, get its live code first | https://embarko.ai/docs/source.md |
 | Trying a change on a preview beside the live app, or the person can only contribute to the app; putting a preview live | https://embarko.ai/docs/previews.md |
 | Secrets, domains, logs, rollback, rename, delete | https://embarko.ai/docs/index.md (contents) |
