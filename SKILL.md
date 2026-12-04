@@ -66,6 +66,11 @@ it with your own `tar`/`curl` calls.
 
 - **Report the live URL only once the script exits 0.** A zero exit means
   the app is live.
+- **A new app, and the person is in several workspaces**: the script stops
+  with code `workspace_required` and lists their workspaces. Ask the person
+  which one the app belongs in (never pick for them), then run the same
+  command with `EMBARKO_WORKSPACE_ID=<id>`. Only a first deploy asks; a
+  redeploy always follows the app.
 - **Then do what it prints under `==> Next:`.** After a first deploy
   without an Embarko key that is keeping the app; on a failure, how to fix it.
 - **`==> Keep it:`** is the claim link for a temporary app. Give it to the
