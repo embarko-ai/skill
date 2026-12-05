@@ -17,6 +17,14 @@
 #
 # Always pass a unique version — never reuse a floating tag such as "latest".
 #
+# Changing an app someone else (or an earlier session) deployed? Get its live
+# code first, so your deploy does not take their changes off the live app:
+#   ./deploy.sh pull <app-name> [dir]      (unpacks into ./<app-name>-live by default)
+# Every deploy records which live version the folder was made from in
+# ".embarko-base" (commit it with the app, like "appId" in embarko.json), and
+# Embarko refuses a deploy built on an older version than what is live
+# (code "live_has_newer_code"). https://embarko.ai/docs/source.md
+#
 # Optional environment variables:
 #   DEPLOY_TOKEN   — your company deploy token. If unset, this deploys
 #                    ANONYMOUSLY: a live but temporary app (auto-deleted
@@ -58,6 +66,14 @@
 #                    preview and in the review email; up to 400 characters.
 #                    Sent percent-encoded as the `X-Preview-Note` header. Left
 #                    out, the preview keeps the note from its last deploy.
+#   EMBARKO_OVERWRITE_LIVE
+#                  — set to 1 ONLY when the person said to replace the live
+#                    version with this code although it is newer than the
+#                    code this folder was made from (the deploy was refused
+#                    with "live_has_newer_code"). It takes the newer
+#                    version's changes off the live app (they are kept and
+#                    can be put back from the app's versions list) and the
+#                    people it affects are emailed. Sent as `X-Overwrite-Live`.
 #   EMBARKO_LP_VARIANT
 #                  — landing-page attribution only: which marketing page
 #                    produced this deploy. Sent as the `lp_variant` header,
@@ -70,11 +86,75 @@ set -euo pipefail
 
 if [[ "${1:-}" =~ ^(-h|--help)$ ]]; then
   echo "Usage: ./deploy.sh [path-to-app-dir] [app-name] [version]"
+  echo "       ./deploy.sh pull <app-name> [dir]"
   echo ""
   echo "Package an app directory and deploy it to Embarko."
   echo "  path-to-app-dir  Defaults to current directory"
   echo "  app-name         Defaults to package.json name or folder name"
   echo "  version          Defaults to git short SHA or timestamp"
+  echo ""
+  echo "pull: download the code that is live now into a new folder (default"
+  echo "./<app-name>-live), so a change is made on top of it."
+  exit 0
+fi
+
+# Reads one field from a JSON reply; prints nothing if it is absent.
+json_field() {
+  node -e '
+    let v = JSON.parse(require("fs").readFileSync(0));
+    for (const k of process.argv[1].split(".")) v = v == null ? undefined : v[k];
+    if (v !== undefined && v !== null) console.log(v);
+  ' "$1" 2>/dev/null || true
+}
+
+# pull: the live code of an app, unpacked into a new folder, with
+# ".embarko-base" saying which live version it is. A change made there and
+# deployed from there is checked against what is live. Secrets are not in it
+# (.env files are left out): Embarko keeps them as the app's env vars.
+if [[ "${1:-}" == "pull" ]]; then
+  PULL_APP="${2:-}"
+  if [[ -z "$PULL_APP" ]]; then
+    echo "Usage: ./deploy.sh pull <app-name> [dir]" >&2
+    exit 1
+  fi
+  PULL_DIR="${3:-./${PULL_APP}-live}"
+  # The key: DEPLOY_TOKEN, else the file an earlier run saved (as a deploy does below).
+  EMBARKO_CREDENTIALS="${EMBARKO_CREDENTIALS_FILE:-$HOME/.embarko/credentials}"
+  if [[ -z "${DEPLOY_TOKEN:-}" && -r "$EMBARKO_CREDENTIALS" ]]; then
+    DEPLOY_TOKEN=$(grep -v '^[[:space:]]*#' "$EMBARKO_CREDENTIALS" | tr -d '[:space:]' | head -1)
+  fi
+  if [[ -z "${DEPLOY_TOKEN:-}" ]]; then
+    echo "ERROR: pulling an app's code needs the Embarko key. Set DEPLOY_TOKEN, or save it to ${EMBARKO_CREDENTIALS}." >&2
+    exit 1
+  fi
+  if [[ -e "$PULL_DIR" ]] && [[ -n "$(ls -A "$PULL_DIR" 2>/dev/null)" ]]; then
+    echo "ERROR: ${PULL_DIR} already has files in it. Pull into a new folder, then bring your changes across:" >&2
+    echo "    ./deploy.sh pull ${PULL_APP} ./${PULL_APP}-live-new" >&2
+    exit 1
+  fi
+  PULL_REPLY=$(curl -sS -H "Authorization: Bearer ${DEPLOY_TOKEN}" "https://ship.embarko.ai/api/apps/${PULL_APP}/source" || true)
+  PULL_URL=$(echo "$PULL_REPLY" | json_field url)
+  if [[ -z "$PULL_URL" ]]; then
+    echo "==> Could not get the code of ${PULL_APP}:" >&2
+    echo "$PULL_REPLY" >&2
+    PULL_NEXT=$(echo "$PULL_REPLY" | json_field next)
+    [[ -n "$PULL_NEXT" ]] && echo "==> Next: ${PULL_NEXT}" >&2
+    exit 1
+  fi
+  PULL_ID=$(echo "$PULL_REPLY" | json_field deploymentId)
+  PULL_VERSION=$(echo "$PULL_REPLY" | json_field version)
+  PULL_TMP=$(mktemp "${TMPDIR:-/tmp}/embarko-pull.XXXXXX")
+  mkdir -p "$PULL_DIR"
+  if ! curl -sSL -o "$PULL_TMP" "$PULL_URL" || ! tar -xzf "$PULL_TMP" -C "$PULL_DIR"; then
+    rm -f "$PULL_TMP"
+    echo "==> The download failed. Run the same command again (the link works for 10 minutes)." >&2
+    exit 1
+  fi
+  rm -f "$PULL_TMP"
+  [[ -n "$PULL_ID" ]] && printf '%s\n' "$PULL_ID" > "$PULL_DIR/.embarko-base"
+  echo "==> The live code of ${PULL_APP} (${PULL_VERSION:-live}) is in ${PULL_DIR}."
+  echo "==> Next: make your change in ${PULL_DIR} (if you already changed another copy, bring those changes across), then deploy from it: ./deploy.sh ${PULL_DIR} ${PULL_APP}"
+  echo "    .env files are not included. Embarko keeps the app's variables; add your own locally only if you run it here."
   exit 0
 fi
 
@@ -331,6 +411,7 @@ echo "==> Packaging ${APP_DIR} -> ${TARBALL}"
 EMBARKO_TAR_EXCLUDES=(
   --exclude='.git'
   --exclude='.env*'
+  --exclude='.embarko-base'
   --exclude='.DS_Store'
   --exclude='node_modules' --exclude='.next' --exclude='.nuxt' --exclude='.svelte-kit'
   --exclude='.cache' --exclude='.parcel-cache' --exclude='.turbo'
@@ -431,6 +512,26 @@ if [[ -n "${EMBARKO_PREVIEW:-}" ]]; then
   echo "==> Deploying a preview \"${EMBARKO_PREVIEW}\" of ${APP_NAME}. The live app does not change."
 fi
 
+# The stale-deploy guard (https://embarko.ai/docs/source.md): the live
+# version this folder was made from, saved by the last deploy or pull in
+# ".embarko-base". Sent so Embarko can refuse a deploy that would take a
+# newer version's changes off the live app. A missing, unreadable or
+# conflicted file is simply not sent; a preview has its own starting point.
+CURL_GUARD_ARGS=()
+EMBARKO_BASE=""
+if [[ -z "${EMBARKO_PREVIEW:-}" && -r "$APP_DIR/.embarko-base" ]]; then
+  EMBARKO_BASE=$(head -1 "$APP_DIR/.embarko-base" | tr -d '[:space:]')
+  if [[ "$EMBARKO_BASE" =~ ^[A-Za-z0-9_-]{1,64}$ ]]; then
+    CURL_GUARD_ARGS=(-H "X-Base-Deployment: ${EMBARKO_BASE}")
+  else
+    EMBARKO_BASE=""
+  fi
+fi
+if [[ "${EMBARKO_OVERWRITE_LIVE:-}" == "1" && -z "${EMBARKO_PREVIEW:-}" ]]; then
+  CURL_GUARD_ARGS+=(-H "X-Overwrite-Live: true")
+  echo "==> EMBARKO_OVERWRITE_LIVE=1: replacing the live version even if it is newer than this code."
+fi
+
 CURL_AUTH_ARGS=()
 if [[ -n "${DEPLOY_TOKEN:-}" ]]; then
   CURL_AUTH_ARGS=(-H "Authorization: Bearer ${DEPLOY_TOKEN}")
@@ -484,6 +585,7 @@ RESPONSE=$(curl -sS -X POST "$DEPLOY_URL" \
   ${CURL_APP_TYPE_ARGS[@]+"${CURL_APP_TYPE_ARGS[@]}"} \
   ${CURL_AGENT_ARGS[@]+"${CURL_AGENT_ARGS[@]}"} \
   ${CURL_PREVIEW_ARGS[@]+"${CURL_PREVIEW_ARGS[@]}"} \
+  ${CURL_GUARD_ARGS[@]+"${CURL_GUARD_ARGS[@]}"} \
   -H "X-App-Name: ${APP_NAME}" \
   -H "X-App-Version: ${VERSION}" \
   -F "source=@${TARBALL}")
@@ -491,15 +593,6 @@ RESPONSE=$(curl -sS -X POST "$DEPLOY_URL" \
 echo "==> Response:"
 echo "$RESPONSE"
 rm -f "$TARBALL"
-
-# Reads one field from a JSON reply; prints nothing if it is absent.
-json_field() {
-  node -e '
-    let v = JSON.parse(require("fs").readFileSync(0));
-    for (const k of process.argv[1].split(".")) v = v == null ? undefined : v[k];
-    if (v !== undefined && v !== null) console.log(v);
-  ' "$1" 2>/dev/null || true
-}
 
 if ! echo "$RESPONSE" | grep -q '"success":true'; then
   # Every error carries a machine-readable `code` and a `next` step. The
@@ -510,6 +603,21 @@ if ! echo "$RESPONSE" | grep -q '"success":true'; then
     echo "==> Deploy failed (code: ${CODE})."
   else
     echo "==> Deploy failed — inspect the response above before retrying."
+  fi
+  if [[ "$CODE" == "live_has_newer_code" ]]; then
+    # Nothing was deployed: say who changed what, so it can be told to the person.
+    echo "==> $(echo "$RESPONSE" | json_field error)"
+    echo "$RESPONSE" | node -e '
+      try {
+        const r = JSON.parse(require("fs").readFileSync(0));
+        const c = r.changes;
+        if (c && c.files && c.files.length) {
+          console.log("==> What changed on the live app since your code was made:");
+          for (const f of c.files) console.log(`    ${f.status} ${f.path}`);
+          if (c.moreFiles) console.log(`    ...and ${c.moreFiles} more`);
+        }
+      } catch {}
+    ' 2>/dev/null || true
   fi
   if [[ -n "$NEXT" ]]; then
     echo "==> Next:"
@@ -625,10 +733,27 @@ print_warning() {
   fi
 }
 
+# Once the app is live: note which live version this folder now matches, so
+# the next deploy from it is checked against what is live then (the guard in
+# https://embarko.ai/docs/source.md). Never for a preview or a temporary app.
+# Failing to write it is only said, never an error: the deploy worked.
+save_base() {
+  [[ -n "${EMBARKO_PREVIEW:-}" || -z "${DEPLOY_TOKEN:-}" ]] && return 0
+  local id
+  id=$(echo "$RESPONSE" | json_field app.deploymentId)
+  [[ "$id" =~ ^[A-Za-z0-9_-]{1,64}$ ]] || return 0
+  if printf '%s\n' "$id" > "$APP_DIR/.embarko-base" 2>/dev/null; then
+    echo "==> Wrote .embarko-base (the live version this code is): commit it with the app, so whoever deploys next is checked against it."
+  else
+    echo "==> Could not write .embarko-base in ${APP_DIR}. The next deploy from here will not be checked against what is live."
+  fi
+}
+
 # A static site usually publishes while the request waits, so the reply can
 # already say "live": report it and stop, no polling needed.
 if [[ "$(echo "$RESPONSE" | json_field status)" == "live" ]]; then
   echo "==> Deploy succeeded."
+  save_base
   NEXT=$(echo "$RESPONSE" | json_field next)
   [[ -n "$NEXT" ]] && { echo "==> Next:"; echo "$NEXT"; }
   APP_URL=$(echo "$RESPONSE" | json_field links.app)
@@ -664,6 +789,7 @@ for _ in $(seq 1 "$MAX_POLLS"); do
   case "$STATUS" in
     live)
       echo "==> Deploy succeeded."
+      save_base
       # The reply's `next` says what to do now — for an app deployed
       # without a token, that is how to claim it before it is deleted.
       if [[ -n "$NEXT" ]]; then

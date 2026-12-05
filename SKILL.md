@@ -72,9 +72,30 @@ it with your own `tar`/`curl` calls.
 - **`==> Keep it:`** is the claim link for a temporary app. Give it to the
   person: opening it and signing in keeps the app. It is printed once only.
 - **Changing an app someone else deployed** (or one you deployed in an
-  earlier conversation): download its live code from Embarko first and
-  make the change on that, never on an older local copy, or you undo
-  their work. How: https://embarko.ai/docs/source.md.
+  earlier conversation, or any folder that may be older than what is
+  live): get its live code from Embarko first and make the change on
+  that, never on an older local copy, or you undo their work.
+  `./scripts/deploy.sh pull <app-name>` unpacks the live code into
+  `./<app-name>-live` (add a folder to choose another); make the change
+  there and deploy from there. Details: https://embarko.ai/docs/source.md.
+- **`.embarko-base`** is a one-line file the script writes next to
+  `embarko.json` after every deploy and pull: the live version that folder
+  matches. Keep it and commit it with the app. Embarko uses it to refuse a
+  deploy built on an older version than what is live. Never edit it by hand.
+- **Refused with `live_has_newer_code`**: nothing was deployed. Someone put
+  a newer version live after the one this folder was made from, and
+  deploying would take their changes off the live app. The reply says who
+  and when, and lists the files that changed. Do this: run
+  `./scripts/deploy.sh pull <app-name>` into a new folder, make your
+  change again on that code (copy your edits across rather than the whole
+  old folder), and deploy from there. Tell the person what you found.
+  Deploy over it with `EMBARKO_OVERWRITE_LIVE=1` **only if the person tells
+  you to replace the live version**: ask them first, say whose changes go
+  off the live app, and say they can be put back from the app's versions
+  list.
+- **A warning `live_may_be_overwritten` or `live_overwritten`** means this
+  deploy may have replaced someone else's changes. Tell the person;
+  Embarko emails the people it affects.
   If the person gives an address (a domain like `workflow.in`) and not an
   app name, ask Embarko which app it is first (`GET /find-app?address=…`, or
   the connector's "Find app by address" tool): it searches every workspace
@@ -162,6 +183,7 @@ Optional settings:
 | `EMBARKO_APP_SUMMARY` | What the app does and who it is for, in one or two plain sentences (up to 300 characters), written by you from the app's code. Optional, but send it whenever you can: it helps Embarko understand the app and support it better. e.g. `A task tracker for a small sales team to assign and follow up leads.` |
 | `EMBARKO_DEPLOY_NOTE` | What this deploy changes and why, in one plain sentence (up to 500 characters). Send it on every deploy: whoever picks the app up next reads it in the app's context. Never put a secret or key in it. e.g. `Added a contact form; emails go to the owner.` |
 | `EMBARKO_PREVIEW` | Try the change beside live at its own address. Required for Can contribute; see the preview instructions above. |
+| `EMBARKO_OVERWRITE_LIVE` | `1` replaces the live version even when it is newer than your code. Only when the person said to; see `live_has_newer_code` above. |
 | `EMBARKO_PREVIEW_NOTE` | With a preview: one or two plain sentences on what you changed. Shown on the preview and in the review email. |
 | `DEPLOY_TOKEN` | The person's deploy token. Without one, the first deploy is temporary (24 hours) until kept. |
 

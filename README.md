@@ -36,7 +36,15 @@ The same script is the whole thing if you'd rather run it yourself:
 ```bash
 ./scripts/deploy.sh                 # the current directory
 ./scripts/deploy.sh path/to/app     # a specific directory
+./scripts/deploy.sh pull my-app     # the code that is live now, into ./my-app-live
 ```
+
+Changing an app that someone else (or an earlier session) deployed? Run
+`pull` first and make the change on that code. Every deploy saves which live
+version the folder was made from in `.embarko-base` (commit it with the app),
+and Embarko refuses a deploy made from an older version than what is live,
+with who changed it and what, so a teammate's changes are never taken off the
+live app by accident.
 
 Once it's deployed (with an Embarko key), you can also ask Claude to **showcase**
 the app — on the public showcase page ("showcase this app") or on an
