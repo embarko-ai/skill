@@ -31,6 +31,11 @@
 #                  — what the app does and who it is for (`X-App-Summary`):
 #                    one or two plain sentences, max 300 chars. Optional, but
 #                    send it whenever you can.
+#   EMBARKO_DEPLOY_NOTE
+#                  — what THIS deploy changes and why, one plain sentence, max
+#                    500 chars (`X-Deploy-Note`). Shown to whoever picks the app
+#                    up next (GET /apps/<app>/context). Optional, but send it
+#                    on every deploy. Never put a secret or key in it.
 #   EMBARKO_AGENT_NAME
 #                  — which agent is deploying, e.g. "claude-code", "claude",
 #                    "chatgpt", "cursor". Sent as the `X-Agent-Name` header
@@ -450,6 +455,11 @@ fi
 # What the app does. Line breaks become spaces: a header is one line.
 if [[ -n "${EMBARKO_APP_SUMMARY:-}" ]]; then
   CURL_APP_TYPE_ARGS+=(-H "X-App-Summary: ${EMBARKO_APP_SUMMARY//[$'\r\n']/ }")
+fi
+# What this deploy changes and why. Same one-line treatment, cut to 500.
+if [[ -n "${EMBARKO_DEPLOY_NOTE:-}" ]]; then
+  EMBARKO_DEPLOY_NOTE="${EMBARKO_DEPLOY_NOTE//[$'\r\n']/ }"
+  CURL_APP_TYPE_ARGS+=(-H "X-Deploy-Note: ${EMBARKO_DEPLOY_NOTE:0:500}")
 fi
 
 # Which agent is deploying — same array treatment. Claude Code marks its

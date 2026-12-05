@@ -24,6 +24,7 @@ it:
 | Running something on a timer | https://embarko.ai/docs/schedules.md |
 | Crash alerts: who is told when the app goes down, adding Slack, a webhook or a phone (M91), muting | https://embarko.ai/docs/alerts.md |
 | The embarko.json file | https://embarko.ai/docs/embarko-json.md |
+| Picking up an app that already exists (from another chat, or someone else's): where it stands, what was done last, what needs the person | https://embarko.ai/docs/context.md |
 | Changing an app you did not deploy in this conversation, or the person names only an address ("edit workflow.in"): find the app, get its live code first | https://embarko.ai/docs/source.md |
 | Trying a change on a preview beside the live app, or the person can only contribute to the app; putting a preview live | https://embarko.ai/docs/previews.md |
 | Secrets, domains, logs, rollback, rename, delete | https://embarko.ai/docs/index.md (contents) |
@@ -159,6 +160,7 @@ Optional settings:
 | `EMBARKO_AGENT_NAME` | Your agent name in lowercase (`claude-code`, `claude`, `cursor`...). Filled in automatically inside Claude Code. |
 | `EMBARKO_APP_TYPE` | The app's category, if you know it. One of: `AI Tool`, `Personal`, `Business`, `Productivity`, `Education`, `Game`, `Developer Tool`, `Other`. |
 | `EMBARKO_APP_SUMMARY` | What the app does and who it is for, in one or two plain sentences (up to 300 characters), written by you from the app's code. Optional, but send it whenever you can: it helps Embarko understand the app and support it better. e.g. `A task tracker for a small sales team to assign and follow up leads.` |
+| `EMBARKO_DEPLOY_NOTE` | What this deploy changes and why, in one plain sentence (up to 500 characters). Send it on every deploy: whoever picks the app up next reads it in the app's context. Never put a secret or key in it. e.g. `Added a contact form; emails go to the owner.` |
 | `EMBARKO_PREVIEW` | Try the change beside live at its own address. Required for Can contribute; see the preview instructions above. |
 | `EMBARKO_PREVIEW_NOTE` | With a preview: one or two plain sentences on what you changed. Shown on the preview and in the review email. |
 | `DEPLOY_TOKEN` | The person's deploy token. Without one, the first deploy is temporary (24 hours) until kept. |
