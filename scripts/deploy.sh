@@ -470,9 +470,11 @@ tar -czf "$TARBALL" "${EMBARKO_TAR_EXCLUDES[@]}" -C "$APP_DIR" "${EMBARKO_TAR_EN
 # disk and every later deploy would still go out anonymously.
 EMBARKO_CREDENTIALS="${EMBARKO_CREDENTIALS_FILE:-$HOME/.embarko/credentials}"
 if [[ -z "${DEPLOY_TOKEN:-}" && -r "$EMBARKO_CREDENTIALS" ]]; then
-  # First non-empty, non-comment line, whitespace stripped — a credential
-  # file people also hand-edit shouldn't break on a trailing newline.
-  DEPLOY_TOKEN=$(grep -v '^[[:space:]]*#' "$EMBARKO_CREDENTIALS" | tr -d '[:space:]' | head -1)
+  # First non-empty, non-comment line, whitespace and quotes stripped, and a
+  # leading "DEPLOY_TOKEN=" / "export DEPLOY_TOKEN=" dropped: agents save the
+  # file in all of those shapes (2026-12-06: one did, and the next agent on
+  # the same machine sent the whole line as the key and got a 401).
+  DEPLOY_TOKEN=$(grep -v '^[[:space:]]*#' "$EMBARKO_CREDENTIALS" | grep -m1 . | tr -d '[:space:]"'"'" | sed -E 's/^(export)?DEPLOY_TOKEN=//')
   [[ -n "$DEPLOY_TOKEN" ]] && echo "==> Using the saved Embarko key in ${EMBARKO_CREDENTIALS}."
 fi
 
