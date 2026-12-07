@@ -164,6 +164,7 @@ Optional settings:
 | `DEPLOY_TOKEN` | The person's deploy token. Without one, the first deploy is temporary (24 hours) until kept. |
 
 The script finds a token in `DEPLOY_TOKEN`, then in `~/.embarko/credentials`.
+Save only the key there, on one line, nothing else (not `DEPLOY_TOKEN=…`).
 Once one is saved there, never ask the person for it again, and never print
 it back.
 
