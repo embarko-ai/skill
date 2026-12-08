@@ -31,6 +31,13 @@
 #                    after 24h unless kept via the claim link it prints —
 #                    see https://embarko.ai/docs/claim for how to get one,
 #                    including by email with no dashboard visit at all).
+#   EMBARKO_WORKSPACE_ID
+#                  — which workspace a NEW app goes to, when the Embarko key
+#                    is a personal one and the person is in several. Sent as
+#                    the `X-Company-Id` header. Without it, Embarko answers
+#                    code "workspace_required" and lists the workspaces: ask
+#                    the person, set this, run again. Ignored for an app that
+#                    already exists (a redeploy follows the app).
 #   EMBARKO_APP_TYPE
 #                  — the app's category (`X-App-Type`). Optional, one of:
 #                    AI Tool, Personal, Business, Productivity, Education,
@@ -550,6 +557,12 @@ if [[ -n "${EMBARKO_LP_VARIANT:-}" ]]; then
   CURL_ATTRIBUTION_ARGS=(-H "lp_variant: ${EMBARKO_LP_VARIANT}")
 fi
 
+# Which workspace a new app goes to — same array treatment again.
+CURL_WORKSPACE_ARGS=()
+if [[ -n "${EMBARKO_WORKSPACE_ID:-}" ]]; then
+  CURL_WORKSPACE_ARGS=(-H "X-Company-Id: ${EMBARKO_WORKSPACE_ID}")
+fi
+
 # What the app is for, if known — same array treatment again.
 CURL_APP_TYPE_ARGS=()
 if [[ -n "${EMBARKO_APP_TYPE:-}" ]]; then
@@ -584,6 +597,7 @@ echo "==> Deploying to ${DEPLOY_URL}"
 RESPONSE=$(curl -sS -X POST "$DEPLOY_URL" \
   ${CURL_AUTH_ARGS[@]+"${CURL_AUTH_ARGS[@]}"} \
   ${CURL_ATTRIBUTION_ARGS[@]+"${CURL_ATTRIBUTION_ARGS[@]}"} \
+  ${CURL_WORKSPACE_ARGS[@]+"${CURL_WORKSPACE_ARGS[@]}"} \
   ${CURL_APP_TYPE_ARGS[@]+"${CURL_APP_TYPE_ARGS[@]}"} \
   ${CURL_AGENT_ARGS[@]+"${CURL_AGENT_ARGS[@]}"} \
   ${CURL_PREVIEW_ARGS[@]+"${CURL_PREVIEW_ARGS[@]}"} \
@@ -626,6 +640,13 @@ if ! echo "$RESPONSE" | grep -q '"success":true'; then
     echo "$NEXT"
   else
     echo "    Error codes and fixes: https://embarko.ai/docs/errors"
+  fi
+  # A new app, a personal key, several workspaces: the person picks one.
+  if [[ "$CODE" == "workspace_required" ]]; then
+    echo "==> Workspaces (ask the person which, then run again with EMBARKO_WORKSPACE_ID=<id>):"
+    echo "$RESPONSE" | node -e '
+      for (const w of JSON.parse(require("fs").readFileSync(0)).workspaces || []) console.log(`- ${w.name}: EMBARKO_WORKSPACE_ID=${w.id}${w.default ? " (the key was made here)" : ""}`);
+    ' 2>/dev/null || true
   fi
   exit 1
 fi
