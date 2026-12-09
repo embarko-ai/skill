@@ -25,7 +25,7 @@ it:
 | Crash alerts: who is told when the app goes down, adding Slack, a webhook or a phone (M91), muting | https://embarko.ai/docs/alerts.md |
 | The embarko.json file | https://embarko.ai/docs/embarko-json.md |
 | Picking up an app that already exists (from another chat, or someone else's): where it stands, what was done last, what needs the person | https://embarko.ai/docs/context.md |
-| Changing an app you did not deploy in this conversation, or the person names only an address ("edit workflow.in"): find the app, get its live code first | https://embarko.ai/docs/source.md |
+| Changing an app you did not deploy in this conversation, or the person names only an address ("edit workflow.in"): find the app, get its live code first (download it, or read it file by file when you can't unpack a file) | https://embarko.ai/docs/source.md |
 | Trying a change on a preview beside the live app, or the person can only contribute to the app; putting a preview live | https://embarko.ai/docs/previews.md |
 | Secrets, domains, logs, rollback, rename, delete | https://embarko.ai/docs/index.md (contents) |
 | Storing files: uploads, generated PDFs, images, a public link for each | https://embarko.ai/docs/files.md |
@@ -82,7 +82,11 @@ it with your own `tar`/`curl` calls.
   that, never on an older local copy, or you undo their work.
   `./scripts/deploy.sh pull <app-name>` unpacks the live code into
   `./<app-name>-live` (add a folder to choose another); make the change
-  there and deploy from there. Details: https://embarko.ai/docs/source.md.
+  there and deploy from there. Can't download and unpack a file (no
+  shell)? Read the code in the chat instead: `GET /apps/<app-name>/files`
+  lists the files and `GET /apps/<app-name>/files?path=<file>` (repeat
+  `path`, up to 20) returns their text. Details:
+  https://embarko.ai/docs/source.md.
 - **`.embarko-base`** is a one-line file the script writes next to
   `embarko.json` after every deploy and pull: the live version that folder
   matches. Keep it and commit it with the app. Embarko uses it to refuse a
