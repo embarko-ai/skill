@@ -29,6 +29,7 @@ it:
 | Trying a change on a preview beside the live app, or the person can only contribute to the app; putting a preview live | https://embarko.ai/docs/previews.md |
 | Secrets, domains, logs, rollback, rename, delete | https://embarko.ai/docs/index.md (contents) |
 | Storing files: uploads, generated PDFs, images, a public link for each | https://embarko.ai/docs/files.md |
+| A Postgres database for the app (paid plans): turning it on, reading `DATABASE_URL`, its size, turning it off | https://embarko.ai/docs/database.md |
 | Sign-in for a team-only app, making it private | https://embarko.ai/docs/lock.md |
 | Showcase | https://embarko.ai/docs/showcase.md |
 | Reporting a problem | https://embarko.ai/docs/feedback.md |
