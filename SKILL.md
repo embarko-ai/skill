@@ -1,6 +1,6 @@
 ---
 name: embarko-deploy
-description: Deploys an application to Embarko, a managed hosting environment that builds your app automatically (no Dockerfile required) and makes it reachable at a generated URL. Use this whenever the user asks to deploy, redeploy, ship, push, or release an app, to make a deployed app do something on a timer (daily report, nightly clean-up), to change who is alerted when a deployed app goes down (email, Slack, webhook, phone), to store files for an app (user uploads, images, PDFs, a public link to a file), to add a login or sign-in to an app only the user's team uses (Embarko does it, so don't build one), or to showcase / feature / list a deployed app on an Embarko showcase page (public or event).
+description: Deploys an application to Embarko, a managed hosting environment that builds your app automatically (no Dockerfile required) and makes it reachable at a generated URL. Use this whenever the user asks to deploy, redeploy, ship, push, or release an app, to make a deployed app do something on a timer (daily report, nightly clean-up), to change who is alerted when a deployed app goes down (email, Slack, webhook, phone), to store files for an app (user uploads, images, PDFs, a public link to a file), to make an app update live (a chat, notifications, a screen that changes by itself; Embarko has Realtime, so don't hold WebSockets in the app), to add a login or sign-in to an app only the user's team uses (Embarko does it, so don't build one), or to showcase / feature / list a deployed app on an Embarko showcase page (public or event).
 ---
 
 # Embarko Deploy
@@ -281,6 +281,55 @@ off. Embarko has already emailed the workspace Owners about this app with
 a link to turn it on; tell the person and do not retry until they say it
 is on. `502` is worth retrying. Details:
 https://embarko.ai/docs/integrations.md
+
+## Make it update live
+
+For a chat, notifications or a screen that changes by itself, don't hold
+WebSockets (Socket.IO, `ws`) in the app: they run, but every connection
+drops when the app sleeps or is updated. Turn Realtime on instead.
+Browsers stay connected to Realtime, not to the app. Needs an Embarko
+key, and the app must be claimed. A static site can't turn it on; it
+listens with the ids of the app that publishes.
+
+**1. Turn it on.** Safe to repeat; a second call answers `alreadyEnabled: true`.
+
+```bash
+curl -sS -X POST "https://ship.embarko.ai/api/apps/$APP/realtime" \
+  --oauth2-bearer "$DEPLOY_TOKEN" \
+  -H 'Content-Type: application/json' -d '{"apply": true}'
+```
+
+This sets three env vars on the app: `REALTIME_ORG_ID`,
+`REALTIME_SERVICE_ID`, `REALTIME_API_KEY`. The reply has `orgId` and
+`serviceId`. `"apply": true` pushes them to the running app; without it
+they arrive on the next deploy.
+
+**2. Build it** by following RTLayer's documentation:
+https://rtlayer.com/llms-full.txt (everything in one text file, with every
+code example). The same documentation as a web page is
+https://rtlayer.com/docs: give that link when the person asks for one.
+Two things differ on Embarko from what it says:
+
+- **Don't sign up, create a service or ask the person for keys.** Embarko
+  already did. Where the docs read the organization ID, the service ID
+  and the service API key, use `REALTIME_ORG_ID`, `REALTIME_SERVICE_ID`
+  and `REALTIME_API_KEY`, in that order. The two ids are public and go to
+  the page. Never hardcode the key; never send it to the browser. To the
+  person, say "it updates live", not Realtime or RTLayer.
+- **Browsers only listen.** To send, the page calls a route of the app
+  with an ordinary request; that route saves it, then publishes from the
+  server (`POST https://api.rtlayer.com/message`, header
+  `x-api-key: $REALTIME_API_KEY`, body `{"channel", "message"}`).
+
+Anyone who has the two ids can listen, so publish nothing secret, and
+name a room's or a person's channel with a long random id, not a number
+that can be guessed.
+Realtime keeps no history: load what is already there from the app's own
+data when a page opens. An app that publishes with no request coming in
+still goes to sleep; for timed sends use a schedule (above). Done when
+two browsers open on the app both show a new message without a reload.
+`502` is worth retrying. Details and limits:
+https://embarko.ai/docs/realtime.md
 
 ## Store a file
 
